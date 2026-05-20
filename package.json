@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "com.tony.descargadoryt",
-    "productName": "Descargador YouTube",
+    "productName": "DescargadorYouTube",
     "asar": true,
     "asarUnpack": [
       "node_modules/ffmpeg-static/**/*"
@@ -36,7 +36,7 @@
       "identity": null
     },
     "dmg": {
-      "title": "Descargador YouTube",
+      "writeUpdateInfo": false,
       "artifactName": "DescargadorYouTube-Mac-${arch}.dmg"
     },
     "win": {
