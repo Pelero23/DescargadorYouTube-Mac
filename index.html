@@ -1,0 +1,111 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Descargador YouTube</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, "Segoe UI", sans-serif; }
+body { background: #1a1a1a; color: #fff; padding: 30px; min-height: 100vh; }
+h1 { text-align: center; margin-bottom: 8px; font-size: 22px; }
+.subtitle { text-align: center; color: #888; font-size: 12px; margin-bottom: 25px; }
+.campo { margin-bottom: 18px; }
+label { display: block; margin-bottom: 6px; font-size: 13px; color: #ccc; }
+input[type="text"] { width: 100%; padding: 10px 12px; background: #2a2a2a; border: 1px solid #444; color: #fff; border-radius: 6px; font-size: 14px; }
+input[type="text"]:focus { outline: none; border-color: #e62117; }
+.fila { display: flex; gap: 8px; align-items: center; }
+.fila input { flex: 1; }
+button { background: #e62117; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; transition: 0.2s; }
+button:hover { background: #ff3322; }
+button:disabled { background: #555; cursor: not-allowed; }
+.btn-descargar { width: 100%; padding: 14px; font-size: 16px; margin-top: 8px; }
+.progreso { background: #2a2a2a; height: 24px; border-radius: 6px; overflow: hidden; margin-top: 20px; position: relative; }
+.barra { background: linear-gradient(90deg, #e62117, #ff3322); height: 100%; width: 0%; transition: width 0.3s; }
+.porcentaje { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+.estado { text-align: center; color: #888; font-size: 13px; margin-top: 10px; }
+.aviso { background: #332200; color: #ffaa44; padding: 8px 12px; border-radius: 6px; font-size: 11px; margin-top: 15px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Descargador de YouTube</h1>
+<div class="subtitle">Descarga videos en MP4 compatible con todo</div>
+
+<div class="campo">
+  <label>URL del video:</label>
+  <input type="text" id="url" placeholder="https://youtube.com/watch?v=..." />
+</div>
+
+<div class="campo">
+  <label>Carpeta de destino:</label>
+  <div class="fila">
+    <input type="text" id="carpeta" readonly />
+    <button onclick="elegirCarpeta()">Cambiar...</button>
+  </div>
+</div>
+
+<button class="btn-descargar" id="btnDescargar" onclick="descargar()">Descargar Video</button>
+
+<div class="progreso">
+  <div class="barra" id="barra"></div>
+  <div class="porcentaje" id="porcentaje">0%</div>
+</div>
+
+<div class="estado" id="estado">Listo para descargar</div>
+
+<div class="aviso">Formato: MP4 H.264 + AAC (compatible con QuickTime, Windows Media Player, todo)</div>
+
+<script>
+const { ipcRenderer } = require("electron");
+const path = require("path");
+const os = require("os");
+
+// Default folder: Downloads
+document.getElementById("carpeta").value = path.join(os.homedir(), "Downloads");
+
+async function elegirCarpeta() {
+  const carpeta = await ipcRenderer.invoke("select-folder");
+  if (carpeta) document.getElementById("carpeta").value = carpeta;
+}
+
+ipcRenderer.on("download-progress", (event, data) => {
+  const percent = Math.round(data.percent);
+  document.getElementById("barra").style.width = percent + "%";
+  document.getElementById("porcentaje").textContent = percent + "%";
+  document.getElementById("estado").textContent =
+    "Descargando: " + percent + "% - " + (data.speed || "...") + " - ETA: " + (data.eta || "...");
+});
+
+async function descargar() {
+  const url = document.getElementById("url").value.trim();
+  const carpeta = document.getElementById("carpeta").value;
+  if (!url) { alert("Pega una URL primero"); return; }
+
+  const btn = document.getElementById("btnDescargar");
+  btn.disabled = true;
+  btn.textContent = "Descargando...";
+  document.getElementById("estado").textContent = "Conectando con YouTube...";
+  document.getElementById("barra").style.width = "0%";
+  document.getElementById("porcentaje").textContent = "0%";
+
+  try {
+    await ipcRenderer.invoke("download-video", { url, folder: carpeta });
+    document.getElementById("barra").style.width = "100%";
+    document.getElementById("porcentaje").textContent = "100%";
+    document.getElementById("estado").textContent = "Descarga completada!";
+    alert("Video descargado correctamente");
+    document.getElementById("url").value = "";
+    setTimeout(() => {
+      document.getElementById("barra").style.width = "0%";
+      document.getElementById("porcentaje").textContent = "0%";
+      document.getElementById("estado").textContent = "Listo para descargar";
+    }, 2000);
+  } catch (err) {
+    document.getElementById("estado").textContent = "Error en la descarga";
+    alert("Error: " + err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Descargar Video";
+  }
+}
+</script>
+</body>
+</html>
